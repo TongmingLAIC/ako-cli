@@ -1,0 +1,29 @@
+{
+  "name": "ako-cli",
+  "version": "0.1.0",
+  "description": "CLI for the AKO agentic kernel optimization loop",
+  "main": "src/index.mjs",
+  "bin": {
+    "ako": "src/index.mjs"
+  },
+  "type": "module",
+  "scripts": {
+    "postinstall": "node scripts/prepare-terminal-runtime.mjs"
+  },
+  "keywords": [
+    "ako",
+    "kernel",
+    "gpu",
+    "triton",
+    "cuda",
+    "benchmark",
+    "optimization",
+    "mcp",
+    "claude-code"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TongmingLAIC/ako-cli.git"
+  }
+}
