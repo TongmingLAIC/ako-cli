@@ -1,0 +1,61 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, existsSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'index.mjs');
+const run = (args, cwd) => spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8' });
+
+test('--version prints the version and exits 0', () => {
+  const result = run(['--version']);
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout.trim(), '0.1.0');
+});
+
+test('an unknown command exits 2 and prints usage', () => {
+  const result = run(['nope']);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /unknown command/);
+  assert.match(result.stderr, /Usage:/);
+});
+
+test('init creates a manifest that inspect can read', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ako-cli-'));
+  const init = run(['init', '--dir', dir]);
+  assert.equal(init.status, 0, init.stderr);
+  const manifestPath = join(dir, 'ako.manifest.json');
+  assert.ok(existsSync(manifestPath));
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  assert.equal(manifest.tool, 'ako-cli');
+  assert.deepEqual(manifest.iterations, []);
+
+  const inspect = run(['inspect', '--dir', dir]);
+  assert.equal(inspect.status, 0, inspect.stderr);
+  assert.equal(JSON.parse(inspect.stdout).version, manifest.version);
+});
+
+test('init twice refuses to overwrite the run', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ako-cli-'));
+  assert.equal(run(['init', '--dir', dir]).status, 0);
+  const second = run(['init', '--dir', dir]);
+  assert.equal(second.status, 1);
+  assert.match(second.stderr, /already exists/);
+});
+
+test('bench --dry-run names the next iteration', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ako-cli-'));
+  run(['init', '--dir', dir]);
+  const bench = run(['bench', '--dir', dir, '--dry-run']);
+  assert.equal(bench.status, 0, bench.stderr);
+  assert.equal(bench.stdout.trim(), 'bash scripts/bench.sh iter-1');
+});
+
+test('bench without a run fails with a hint', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ako-cli-'));
+  const bench = run(['bench', '--dir', dir]);
+  assert.equal(bench.status, 1);
+  assert.match(bench.stderr, /ako init/);
+});
